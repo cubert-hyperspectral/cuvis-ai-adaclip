@@ -50,9 +50,10 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
+        # uv's own CPython carries its OpenSSL. The setup-python builds of 3.11.18 and 3.13.18
+        # need OpenSSL 3.3 or newer, which this ubuntu24.04 container lacks, so they failed at
+        # `import _ssl` before any test ran.
+        run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
         run: |
