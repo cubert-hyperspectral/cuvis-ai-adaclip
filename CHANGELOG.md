@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 - 2026-11-30
+
+- The three AdaCLIP heads and the CLIP ViT-L/14 at 336 px backbone are labelled for experiments only: their licence field reads `unspecified (code: MIT); experiments only` (was `unspecified (code: MIT)`), and each description says why. No licence statement covers the weights, and the training data of `adaclip_all` and `adaclip_mvtec_colondb` includes MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use).
+- Since 30 Nov 2026 the `cubert-gmbh/adaclip` and `cubert-gmbh/clip` mirrors are gated on Hugging Face. The registry downloads anonymously, so `download-model download adaclip_all` now fails with an access error; the README and the module docstring of `cuvis_ai_adaclip/weights.py` give the logged-in `download-model download --repo-id` commands that provision the files once access is granted.
+
 ## 0.6.1 - 2026-11-05
 
 - Python 3.12 and 3.13 are supported: `requires-python` is `>=3.11,<3.14` (was `<3.12`), so pip installs the plugin on Colab, which runs 3.13. CI tests 3.11 and 3.13.

@@ -18,6 +18,15 @@ The upstream README's weights table labels ``pretrained_mvtec_colondb.pth`` as
 "MVTec AD & ClinicDB" and ``pretrained_visa_clinicdb.pth`` as "VisA & ColonDB", while
 its Train section pairs MVTec AD with ColonDB and VisA with ClinicDB, matching the
 file names.
+
+Licence and access: no licence statement covers the weights (the AdaCLIP and OpenAI
+repositories publish only their code, under MIT), and the heads' training data includes
+MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Every row is labelled
+"experiments only". Since 30 Nov 2026 both mirrors are gated on Hugging Face; the
+registry downloads anonymously and cannot fetch them. After access is granted on the
+mirror's Hub page, provision a file while logged in to Hugging Face with
+``download-model download --repo-id <mirror> --filename <file> --revision <pin>``
+(pins below); ``download_weights`` and the offline runtime then find it in the cache.
 """
 
 from __future__ import annotations
@@ -39,7 +48,13 @@ _ADACLIP_REPO = "cubert-gmbh/adaclip"
 _ADACLIP_REVISION = "16153b4ba74c2fe54a99679fc2e1b1e29993dc3f"
 _HEAD_SIZE_BYTES = 42_673_907
 # The upstream repos publish their code under MIT and state no licence for the weights.
-_WEIGHTS_LICENSE = "unspecified (code: MIT)"
+_WEIGHTS_LICENSE = "unspecified (code: MIT); experiments only"
+_MVTEC_NOTE = " MVTec AD in the training data is licensed CC BY-NC-SA 4.0 (no commercial use)."
+_ACCESS_NOTE = (
+    " Experiments only: no licence covers these weights. The mirror is gated since "
+    "30 Nov 2026; after access is granted, provision it with download-model --repo-id "
+    "while logged in to Hugging Face."
+)
 
 
 def _head(
@@ -68,7 +83,7 @@ def _head(
         selected_by="weight_name",
         default=default,
         explicit_path_hparams=["checkpoint_path"],
-        description=description,
+        description=description + _ACCESS_NOTE,
     )
 
 
@@ -87,7 +102,8 @@ CLIP_BACKBONE = PluginWeightEntry(
     description=(
         "OpenAI CLIP ViT-L/14 at 336 px, the frozen backbone every AdaCLIP head runs on; "
         "materialized into the OpenCLIP cache the vendored loader reads (mirror of the "
-        "OpenAI release, unmodified)."
+        "OpenAI release, unmodified). OpenAI states no licence for the weights, only for "
+        "the code (MIT)." + _ACCESS_NOTE
     ),
 )
 """The one CLIP backbone the plugin can provision; other backbones download from OpenAI."""
@@ -102,6 +118,7 @@ WEIGHTS: tuple[PluginWeightEntry, ...] = (
         description=(
             "AdaCLIP prompt head trained on MVTec AD and ColonDB (the upstream weights "
             "table labels it MVTec AD & ClinicDB); weight_name: pretrained_mvtec_colondb."
+            + _MVTEC_NOTE
         ),
     ),
     _head(
@@ -125,6 +142,7 @@ WEIGHTS: tuple[PluginWeightEntry, ...] = (
         description=(
             "AdaCLIP prompt head trained on all upstream datasets (MVTec AD, VisA, ColonDB, "
             "ClinicDB and more); the head an AdaCLIPDetector loads when weight_name is not set."
+            + _MVTEC_NOTE
         ),
     ),
     CLIP_BACKBONE,

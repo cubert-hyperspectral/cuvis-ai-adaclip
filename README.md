@@ -258,6 +258,21 @@ needs to be set to `false`.
 
 ## Pre-trained Weights
 
+**Licence and access.** No licence statement covers these weights: the AdaCLIP and OpenAI
+repositories publish only their code, under MIT. The heads were trained on auxiliary datasets
+that include MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Use the weights
+for experiments only. Since 30 Nov 2026 both mirrors are gated on Hugging Face; the registry
+downloads anonymously, so `download-model download adaclip_all` stops with an access error.
+Request access on the mirror's Hub page, then provision each file while logged in to Hugging
+Face (`hf auth login`, or `HF_TOKEN` set):
+
+```bash
+uv run download-model download --repo-id cubert-gmbh/adaclip --filename pretrained_all.pth --revision 16153b4ba74c2fe54a99679fc2e1b1e29993dc3f
+uv run download-model download --repo-id cubert-gmbh/clip --filename ViT-L-14-336px.pt --revision a223b3db0b7bd1b55cf8f6421629b30b46c995de
+```
+
+`download_weights` and the offline runtime then find the files in the cache.
+
 The three checkpoints released by the AdaCLIP authors are mirrored unchanged at
 [`cubert-gmbh/adaclip`](https://huggingface.co/cubert-gmbh/adaclip) and served through
 cuvis-ai-core's weight registry. `download_weights` returns the cached file and downloads it

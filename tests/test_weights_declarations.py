@@ -41,8 +41,10 @@ def test_declares_three_heads_and_the_backbone_with_full_pins() -> None:
         assert isinstance(entry, PluginWeightEntry)
         assert len(entry.revision) == 40 and len(entry.sha256) == 64
         assert entry.size_bytes > 0
-        assert entry.license == "unspecified (code: MIT)" and entry.license_file is None
+        assert entry.license == "unspecified (code: MIT); experiments only"
+        assert entry.license_file is None
         assert entry.used_for and entry.summary and entry.description
+        assert "Experiments only" in entry.description and "gated" in entry.description
     for head in _heads():
         assert head.repo_id == "cubert-gmbh/adaclip"
         assert head.aliases == [head.filename.removesuffix(".pth")]
