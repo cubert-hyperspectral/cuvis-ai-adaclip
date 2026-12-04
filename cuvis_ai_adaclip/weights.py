@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -58,8 +59,9 @@ _WEIGHTS_LICENSE = "unspecified (code: MIT); experiments only"
 _MVTEC_NOTE = " MVTec AD in the training data is licensed CC BY-NC-SA 4.0 (no commercial use)."
 _ACCESS_NOTE = (
     " Experiments only: no licence covers these weights. The mirror is gated on Hugging "
-    "Face; after access is granted, provision it with download-model download --repo-id "
-    "while logged in to Hugging Face."
+    "Face; after access is granted, provision it while logged in to Hugging Face with "
+    "download-model download, passing this row's repo id, filename and revision as "
+    "--repo-id, --filename and --revision."
 )
 
 
@@ -156,15 +158,38 @@ WEIGHTS: tuple[PluginWeightEntry, ...] = (
 """Every weight the adaclip nodes load: the three heads (picked by ``weight_name``) and the backbone."""
 
 
+_POWERSHELL_QUOTES = "'\u2018\u2019\u201a\u201b"
+"""The characters PowerShell reads as a single quote: the ASCII one and four typographic ones."""
+
+
 def _shell_quote(text: str, *, windows: bool) -> str:
     """Quote ``text`` as one shell argument in which nothing expands.
 
     On Windows the steps are pasted into PowerShell, where single quotes keep every
-    character and a quote inside is written twice; elsewhere ``shlex.quote`` quotes for sh.
+    character and each quote character inside is written twice; elsewhere ``shlex.quote``
+    quotes for sh.
     """
     if windows:
-        return "'" + text.replace("'", "''") + "'"
+        for quote in _POWERSHELL_QUOTES:
+            text = text.replace(quote, quote * 2)
+        return f"'{text}'"
     return shlex.quote(text)
+
+
+def _command(name: str, *, windows: bool) -> str:
+    """``name`` as the console script of the Python environment running this process.
+
+    The full path runs without activating that environment (PowerShell runs a quoted path
+    only behind the call operator ``&``); the bare name when the environment has no such
+    script.
+    """
+    if not sys.executable:
+        return name
+    script = Path(sys.executable).with_name(f"{name}.exe" if windows else name)
+    if not script.is_file():
+        return name
+    quoted = _shell_quote(str(script), windows=windows)
+    return f"& {quoted}" if windows else quoted
 
 
 def _access_message(registry_name: str) -> str:
@@ -172,16 +197,21 @@ def _access_message(registry_name: str) -> str:
 
     A missing head comes with the backbone's command too, since every head runs on it. A
     missing backbone names the backbone alone: the node may use another head or a local
-    ``checkpoint_path``, so which head it needs is not known here.
+    ``checkpoint_path``, so which head it needs is not known here. The missing weight's
+    command carries ``--force``: core also reports a cached file of the wrong size as
+    missing, and only a forced download replaces it.
     """
     from cuvis_ai_core.data.model_weights import ModelWeights
 
-    cache_dir = _shell_quote(str(ModelWeights.default_cache_dir()), windows=os.name == "nt")
+    windows = os.name == "nt"
+    cache_dir = _shell_quote(str(ModelWeights.default_cache_dir()), windows=windows)
+    download_model = _command("download-model", windows=windows)
     needed = next(entry for entry in WEIGHTS if entry.name == registry_name)
     entries = (needed,) if needed is CLIP_BACKBONE else (needed, CLIP_BACKBONE)
     commands = "\n".join(
-        f"  download-model download --repo-id {entry.repo_id} --filename {entry.filename} "
+        f"  {download_model} download --repo-id {entry.repo_id} --filename {entry.filename} "
         f"--revision {entry.revision} --cache-dir {cache_dir}"
+        + (" --force" if entry is needed else "")
         for entry in entries
     )
     what = "the CLIP backbone" if needed is CLIP_BACKBONE else "the head and the CLIP backbone"
@@ -190,7 +220,8 @@ def _access_message(registry_name: str) -> str:
         "the cubert-gmbh/adaclip and cubert-gmbh/clip mirrors are gated on Hugging Face "
         "because no licence covers these weights (experiments only), and the CuvisNEXT "
         "weights download leaves them out. Request access on the mirror's Hugging Face page, "
-        f"log in (hf auth login, or set HF_TOKEN), then provision {what} into this cache:\n"
+        f"log in ({_command('hf', windows=windows)} auth login, or set HF_TOKEN), then "
+        f"provision {what} into this cache:\n"
         f"{commands}"
     )
 

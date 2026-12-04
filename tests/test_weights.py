@@ -7,10 +7,11 @@ nothing touches the network or the Hugging Face cache.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
-import httpx
 import pytest
+from conftest import command_line, gated_download_error, gated_repo_error
 from cuvis_ai_core.data.model_weights import (
     ModelDownloadError,
     ModelWeights,
@@ -22,6 +23,7 @@ from cuvis_ai_adaclip.weights import (
     ADACLIP_WEIGHTS,
     CLIP_BACKBONE,
     WEIGHTS,
+    _command,
     _shell_quote,
     download_weights,
     get_local_weight_path,
@@ -101,23 +103,6 @@ def _entry(name: str):
     return next(entry for entry in WEIGHTS if entry.name == name)
 
 
-def _gated_download_error() -> ModelDownloadError:
-    """Core's error for a gated mirror, chained from the hub's GatedRepoError as core raises it."""
-    response = httpx.Response(
-        401, request=httpx.Request("GET", "https://huggingface.co/cubert-gmbh/adaclip")
-    )
-    try:
-        try:
-            raise GatedRepoError("401 Client Error: gated repo", response=response)
-        except GatedRepoError as exc:
-            raise ModelDownloadError(
-                "'cubert-gmbh/adaclip' is gated on Hugging Face; a Cubert mirror must be "
-                "public and ungated (registry mis-pin)."
-            ) from exc
-    except ModelDownloadError as err:
-        return err
-
-
 class TestGatedMirrorMessage:
     """A head that is not cached and cannot be fetched names the gate and both commands."""
 
@@ -129,11 +114,13 @@ class TestGatedMirrorMessage:
 
     def _assert_recipe(self, message: str, head) -> None:
         assert "gated" in message
+        quoted_cache = _shell_quote(str(self.cache), windows=os.name == "nt")
         for entry in (head, CLIP_BACKBONE):
-            assert (
-                f"--repo-id {entry.repo_id} --filename {entry.filename} --revision {entry.revision}"
-            ) in message
-        assert f"--cache-dir {_shell_quote(str(self.cache), windows=os.name == 'nt')}" in message
+            line = command_line(message, entry)
+            assert f"--cache-dir {quoted_cache}" in line
+            # Only the missing weight is forced: a damaged cached file is replaced, while a
+            # healthy 934 MB backbone is not fetched again.
+            assert line.endswith("--force") == (entry is head)
 
     def test_offline_miss_names_the_gate_and_both_files(self, monkeypatch) -> None:
         _stub_resolve(monkeypatch, error=ModelWeightsMissingError("'adaclip_all' is not cached"))
@@ -149,7 +136,7 @@ class TestGatedMirrorMessage:
         assert "pretrained_all.pth" not in str(info.value)
 
     def test_gated_download_names_the_gate_and_both_files(self, monkeypatch) -> None:
-        core_error = _gated_download_error()
+        core_error = gated_download_error()
         _stub_resolve(monkeypatch, error=core_error)
         with pytest.raises(ModelDownloadError) as info:
             download_weights("pretrained_all")
@@ -161,12 +148,9 @@ class TestGatedMirrorMessage:
         """With force, huggingface_hub puts a ValueError between core's error and the gate."""
 
         def fake_download(cls, name, **kwargs):
-            response = httpx.Response(
-                401, request=httpx.Request("GET", "https://huggingface.co/cubert-gmbh/adaclip")
-            )
             try:
                 try:
-                    raise GatedRepoError("401 Client Error: gated repo", response=response)
+                    raise gated_repo_error()
                 except GatedRepoError as gated:
                     raise ValueError("Force download failed due to the above error.") from gated
             except ValueError as forced:
@@ -184,6 +168,21 @@ class TestGatedMirrorMessage:
             download_weights("pretrained_all")
         assert info.value is network_error
 
+    def test_the_steps_name_this_environments_commands(self, monkeypatch, tmp_path: Path) -> None:
+        windows = os.name == "nt"
+        scripts = tmp_path / "env" / "Scripts"
+        scripts.mkdir(parents=True)
+        for name in ("download-model", "hf"):
+            (scripts / (f"{name}.exe" if windows else name)).touch()
+        monkeypatch.setattr(sys, "executable", str(scripts / "python.exe"))
+        _stub_resolve(monkeypatch, error=ModelWeightsMissingError("not cached"))
+        with pytest.raises(ModelWeightsMissingError) as info:
+            download_weights("pretrained_all")
+        message = str(info.value)
+        assert f"  {_command('download-model', windows=windows)} download --repo-id" in message
+        assert f"{_command('hf', windows=windows)} auth login" in message
+        assert "  download-model download" not in message
+
 
 class TestShellQuote:
     """The cache folder in the access steps pastes into the platform's shell unchanged."""
@@ -195,6 +194,45 @@ class TestShellQuote:
     def test_posix_quotes_for_sh(self) -> None:
         quoted = _shell_quote("/home/o'brien/$HOME/hf", windows=False)
         assert quoted == "'/home/o'\"'\"'brien/$HOME/hf'"
+
+    def test_windows_doubles_every_powershell_quote(self) -> None:
+        # PowerShell ends a single-quoted string at U+2018 to U+201B as well as at '.
+        for quote in "'\u2018\u2019\u201a\u201b":
+            quoted = _shell_quote(f"C:\\Users\\o{quote}brien\\hf", windows=True)
+            assert quoted == f"'C:\\Users\\o{quote}{quote}brien\\hf'"
+
+    def test_windows_keeps_an_injected_statement_inside_the_quotes(self) -> None:
+        quoted = _shell_quote("C:\\cache\u2019; Write-Output INJECTED; #", windows=True)
+        assert quoted == "'C:\\cache\u2019\u2019; Write-Output INJECTED; #'"
+
+
+class TestRunningEnvironmentCommand:
+    """The steps name the console scripts of the environment that raised them, by full path."""
+
+    @pytest.fixture
+    def scripts(self, monkeypatch, tmp_path: Path) -> Path:
+        folder = tmp_path / "env o'brien" / "Scripts"
+        folder.mkdir(parents=True)
+        monkeypatch.setattr(sys, "executable", str(folder / "python.exe"))
+        return folder
+
+    def test_windows_calls_the_script_by_path(self, scripts: Path) -> None:
+        (scripts / "download-model.exe").touch()
+        expected = "& " + _shell_quote(str(scripts / "download-model.exe"), windows=True)
+        assert _command("download-model", windows=True) == expected
+
+    def test_posix_names_the_script_by_path(self, scripts: Path) -> None:
+        (scripts / "download-model").touch()
+        expected = _shell_quote(str(scripts / "download-model"), windows=False)
+        assert _command("download-model", windows=False) == expected
+
+    def test_bare_name_when_the_environment_has_no_such_script(
+        self, scripts: Path, monkeypatch
+    ) -> None:
+        assert _command("hf", windows=True) == "hf"
+        assert _command("hf", windows=False) == "hf"
+        monkeypatch.setattr(sys, "executable", "")
+        assert _command("hf", windows=False) == "hf"
 
 
 class TestGetLocalWeightPath:
