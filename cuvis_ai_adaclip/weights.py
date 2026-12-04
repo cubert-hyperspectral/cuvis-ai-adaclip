@@ -22,16 +22,21 @@ file names.
 Licence and access: no licence statement covers the weights (the AdaCLIP and OpenAI
 repositories publish only their code, under MIT), and the heads' training data includes
 MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Every row is labelled
-"experiments only". Since 30 Nov 2026 both mirrors are gated on Hugging Face; the
-registry downloads anonymously and cannot fetch them. After access is granted on the
+"experiments only". Both mirrors are gated on Hugging Face (manual approval); the
+registry downloads anonymously and cannot fetch them, and cuvis-ai's plugin catalog leaves
+these rows out, so the CuvisNEXT weights download does too. After access is granted on the
 mirror's Hub page, provision a file while logged in to Hugging Face with
 ``download-model download --repo-id <mirror> --filename <file> --revision <pin>``
-(pins below); ``download_weights`` and the offline runtime then find it in the cache.
+(pins below); ``download_weights`` and the offline runtime then find it in the cache. A
+node that finds neither the head nor the backbone raises these steps
+(:func:`explain_gated_weights`).
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -51,8 +56,8 @@ _HEAD_SIZE_BYTES = 42_673_907
 _WEIGHTS_LICENSE = "unspecified (code: MIT); experiments only"
 _MVTEC_NOTE = " MVTec AD in the training data is licensed CC BY-NC-SA 4.0 (no commercial use)."
 _ACCESS_NOTE = (
-    " Experiments only: no licence covers these weights. The mirror is gated since "
-    "30 Nov 2026; after access is granted, provision it with download-model --repo-id "
+    " Experiments only: no licence covers these weights. The mirror is gated on Hugging "
+    "Face; after access is granted, provision it with download-model download --repo-id "
     "while logged in to Hugging Face."
 )
 
@@ -149,6 +154,50 @@ WEIGHTS: tuple[PluginWeightEntry, ...] = (
 )
 """Every weight the adaclip nodes load: the three heads (picked by ``weight_name``) and the backbone."""
 
+_DEFAULT_HEAD = next(entry for entry in WEIGHTS if entry.default)
+
+
+def _access_message(registry_name: str) -> str:
+    """What to do when ``registry_name`` is neither cached nor downloadable anonymously."""
+    from cuvis_ai_core.data.model_weights import ModelWeights
+
+    cache_dir = ModelWeights.default_cache_dir()
+    needed = next(entry for entry in WEIGHTS if entry.name == registry_name)
+    partner = _DEFAULT_HEAD if needed is CLIP_BACKBONE else CLIP_BACKBONE
+    commands = "\n".join(
+        f"  download-model download --repo-id {entry.repo_id} --filename {entry.filename} "
+        f'--revision {entry.revision} --cache-dir "{cache_dir}"'
+        for entry in (needed, partner)
+    )
+    return (
+        f"AdaCLIP weight '{registry_name}' is not in the model cache and cannot be downloaded: "
+        "the cubert-gmbh/adaclip and cubert-gmbh/clip mirrors are gated on Hugging Face "
+        "because no licence covers these weights (experiments only), and the CuvisNEXT "
+        "weights download leaves them out. Request access on the mirrors' Hugging Face pages, "
+        "log in (hf auth login, or set HF_TOKEN), then provision the head and the CLIP "
+        f"backbone into this cache:\n{commands}"
+    )
+
+
+@contextmanager
+def explain_gated_weights(registry_name: str) -> Generator[None, None, None]:
+    """Replace a cache miss or a gated-mirror refusal for ``registry_name`` with the access steps.
+
+    A ``ModelWeightsMissingError`` (not cached, downloading not allowed) and a
+    ``ModelDownloadError`` caused by the hub's ``GatedRepoError`` are raised again as the
+    same class with the message of :func:`_access_message`; any other error passes through.
+    """
+    from cuvis_ai_core.data.model_weights import ModelDownloadError, ModelWeightsMissingError
+    from huggingface_hub.errors import GatedRepoError
+
+    try:
+        yield
+    except ModelDownloadError as exc:
+        if isinstance(exc, ModelWeightsMissingError) or isinstance(exc.__cause__, GatedRepoError):
+            raise type(exc)(_access_message(registry_name)) from exc
+        raise
+
+
 ADACLIP_WEIGHTS: dict[str, dict[str, Any]] = {
     entry.aliases[0]: {
         "registry_name": entry.name,
@@ -211,10 +260,11 @@ def download_weights(weight_name: str, force: bool = False) -> Path:
     cfg = _config(weight_name)
     from cuvis_ai_core.data.model_weights import ModelWeights
 
-    if force:
-        logger.info(f"Re-downloading AdaCLIP weights: {weight_name} ({cfg['description']})")
-        return ModelWeights.download_model(cfg["registry_name"], force=True)
-    return ModelWeights.resolve(cfg["registry_name"])
+    with explain_gated_weights(cfg["registry_name"]):
+        if force:
+            logger.info(f"Re-downloading AdaCLIP weights: {weight_name} ({cfg['description']})")
+            return ModelWeights.download_model(cfg["registry_name"], force=True)
+        return ModelWeights.resolve(cfg["registry_name"])
 
 
 def get_local_weight_path(weight_name: str) -> Path | None:

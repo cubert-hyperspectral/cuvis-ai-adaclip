@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.6.2 - 2026-11-30
+## 0.6.2 - 2026-12-04
 
 - The three AdaCLIP heads and the CLIP ViT-L/14 at 336 px backbone are labelled for experiments only: their licence field reads `unspecified (code: MIT); experiments only` (was `unspecified (code: MIT)`), and each description says why. No licence statement covers the weights, and the training data of `adaclip_all` and `adaclip_mvtec_colondb` includes MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use).
-- Since 30 Nov 2026 the `cubert-gmbh/adaclip` and `cubert-gmbh/clip` mirrors are gated on Hugging Face. The registry downloads anonymously, so `download-model download adaclip_all` now fails with an access error; the README and the module docstring of `cuvis_ai_adaclip/weights.py` give the logged-in `download-model download --repo-id` commands that provision the files once access is granted.
+- The `cubert-gmbh/adaclip` and `cubert-gmbh/clip` mirrors are gated on Hugging Face (manual approval). The registry downloads anonymously, so `download-model download adaclip_all` fails with an access error; the README and the module docstring of `cuvis_ai_adaclip/weights.py` give the logged-in `download-model download --repo-id` commands that provision the files once access is granted.
+- An AdaCLIP node whose head or CLIP backbone is neither cached nor downloadable (offline runtime, or a gated mirror) raises the access steps instead of core's generic message: why the mirrors are gated, and the `download-model download --repo-id ... --cache-dir` commands for the head it needs and the backbone, with the cache folder the runtime reads (`explain_gated_weights`). Other download errors pass through unchanged.
 
 ## 0.6.1 - 2026-11-05
 

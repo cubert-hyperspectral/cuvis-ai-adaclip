@@ -8,11 +8,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
 import pytest
-from cuvis_ai_core.data.model_weights import ModelWeights, ModelWeightsMissingError
+from cuvis_ai_core.data.model_weights import (
+    ModelDownloadError,
+    ModelWeights,
+    ModelWeightsMissingError,
+)
+from huggingface_hub.errors import GatedRepoError
 
 from cuvis_ai_adaclip.weights import (
     ADACLIP_WEIGHTS,
+    CLIP_BACKBONE,
+    WEIGHTS,
     download_weights,
     get_local_weight_path,
     get_weights_dir,
@@ -86,16 +94,81 @@ class TestDownloadWeights:
         with pytest.raises(ValueError, match="Unknown weight"):
             download_weights("invalid_weight_name")
 
-    def test_offline_miss_surfaces_core_error(self, monkeypatch) -> None:
-        _stub_resolve(
-            monkeypatch,
-            error=ModelWeightsMissingError(
-                "'adaclip_all' is not in the model cache. Provision it with: "
-                "uv run download-model download adaclip_all"
-            ),
-        )
-        with pytest.raises(ModelWeightsMissingError, match="download-model download adaclip_all"):
+
+def _entry(name: str):
+    return next(entry for entry in WEIGHTS if entry.name == name)
+
+
+def _gated_download_error() -> ModelDownloadError:
+    """Core's error for a gated mirror, chained from the hub's GatedRepoError as core raises it."""
+    response = httpx.Response(
+        401, request=httpx.Request("GET", "https://huggingface.co/cubert-gmbh/adaclip")
+    )
+    try:
+        try:
+            raise GatedRepoError("401 Client Error: gated repo", response=response)
+        except GatedRepoError as exc:
+            raise ModelDownloadError(
+                "'cubert-gmbh/adaclip' is gated on Hugging Face; a Cubert mirror must be "
+                "public and ungated (registry mis-pin)."
+            ) from exc
+    except ModelDownloadError as err:
+        return err
+
+
+class TestGatedMirrorMessage:
+    """A head that is not cached and cannot be fetched names the gate and both commands."""
+
+    @pytest.fixture(autouse=True)
+    def _cache(self, monkeypatch, tmp_path: Path) -> None:
+        self.cache = tmp_path / "hf"
+        monkeypatch.setattr(ModelWeights, "default_cache_dir", classmethod(lambda cls: self.cache))
+
+    def _assert_recipe(self, message: str, head) -> None:
+        assert "gated" in message
+        for entry in (head, CLIP_BACKBONE):
+            assert (
+                f"--repo-id {entry.repo_id} --filename {entry.filename} --revision {entry.revision}"
+            ) in message
+        assert f'--cache-dir "{self.cache}"' in message
+
+    def test_offline_miss_names_the_gate_and_both_files(self, monkeypatch) -> None:
+        _stub_resolve(monkeypatch, error=ModelWeightsMissingError("'adaclip_all' is not cached"))
+        with pytest.raises(ModelWeightsMissingError) as info:
             download_weights("pretrained_all")
+        self._assert_recipe(str(info.value), _entry("adaclip_all"))
+
+    def test_the_recipe_names_the_head_that_was_asked_for(self, monkeypatch) -> None:
+        _stub_resolve(monkeypatch, error=ModelWeightsMissingError("not cached"))
+        with pytest.raises(ModelWeightsMissingError) as info:
+            download_weights("pretrained_visa_clinicdb")
+        self._assert_recipe(str(info.value), _entry("adaclip_visa_clinicdb"))
+        assert "pretrained_all.pth" not in str(info.value)
+
+    def test_gated_download_names_the_gate_and_both_files(self, monkeypatch) -> None:
+        core_error = _gated_download_error()
+        _stub_resolve(monkeypatch, error=core_error)
+        with pytest.raises(ModelDownloadError) as info:
+            download_weights("pretrained_all")
+        assert not isinstance(info.value, ModelWeightsMissingError)
+        assert info.value.__cause__ is core_error
+        self._assert_recipe(str(info.value), _entry("adaclip_all"))
+
+    def test_gated_forced_redownload_names_the_gate(self, monkeypatch) -> None:
+        def fake_download(cls, name, **kwargs):
+            raise _gated_download_error()
+
+        monkeypatch.setattr(ModelWeights, "download_model", classmethod(fake_download))
+        with pytest.raises(ModelDownloadError) as info:
+            download_weights("pretrained_all", force=True)
+        self._assert_recipe(str(info.value), _entry("adaclip_all"))
+
+    def test_other_download_errors_pass_through_unchanged(self, monkeypatch) -> None:
+        network_error = ModelDownloadError("'adaclip_all': the network is unreachable")
+        _stub_resolve(monkeypatch, error=network_error)
+        with pytest.raises(ModelDownloadError) as info:
+            download_weights("pretrained_all")
+        assert info.value is network_error
 
 
 class TestGetLocalWeightPath:

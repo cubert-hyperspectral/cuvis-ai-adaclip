@@ -78,6 +78,31 @@ class TestClipBackboneCacheDir:
         assert captured["materialize"] == ("clip_vit_l_14_336", expected)
 
 
+class TestClipBackboneAccessMessage:
+    """A backbone that is not cached names the gate and the commands for it and the default head."""
+
+    def test_missing_backbone_names_the_gate_and_both_files(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        from cuvis_ai_core.data.model_weights import ModelWeights, ModelWeightsMissingError
+
+        monkeypatch.setattr(
+            ModelWeights, "default_cache_dir", classmethod(lambda cls: tmp_path / "hf")
+        )
+
+        def fake_materialize(cls, name, dest_dir, **kwargs):
+            raise ModelWeightsMissingError(f"'{name}' is not in the model cache")
+
+        monkeypatch.setattr(ModelWeights, "materialize", classmethod(fake_materialize))
+
+        with pytest.raises(ModelWeightsMissingError, match="gated") as info:
+            adaclip_upstream._seed_clip_backbone("ViT-L-14-336", tmp_path / "clip")
+        message = str(info.value)
+        assert "--repo-id cubert-gmbh/clip --filename ViT-L-14-336px.pt" in message
+        assert "--repo-id cubert-gmbh/adaclip --filename pretrained_all.pth" in message
+        assert f'--cache-dir "{tmp_path / "hf"}"' in message
+
+
 class _StubAdaCLIPModel(nn.Module):
     """Minimal stand-in for ``AdaCLIPModel`` to exercise the node's load path."""
 
