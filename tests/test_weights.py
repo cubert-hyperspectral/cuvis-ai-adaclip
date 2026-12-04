@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -175,6 +176,7 @@ class TestGatedMirrorMessage:
         for name in ("download-model", "hf"):
             (scripts / (f"{name}.exe" if windows else name)).touch()
         monkeypatch.setattr(sys, "executable", str(scripts / "python.exe"))
+        _use_scripts_folder(monkeypatch, scripts)
         _stub_resolve(monkeypatch, error=ModelWeightsMissingError("not cached"))
         with pytest.raises(ModelWeightsMissingError) as info:
             download_weights("pretrained_all")
@@ -206,14 +208,26 @@ class TestShellQuote:
         assert quoted == "'C:\\cache\u2019\u2019; Write-Output INJECTED; #'"
 
 
+def _use_scripts_folder(monkeypatch, folder: Path) -> None:
+    """Make ``sysconfig`` name ``folder`` as this environment's console-script folder."""
+    get_path = sysconfig.get_path
+
+    def fake_get_path(name: str, *args, **kwargs) -> str:
+        return str(folder) if name == "scripts" else get_path(name, *args, **kwargs)
+
+    monkeypatch.setattr(sysconfig, "get_path", fake_get_path)
+
+
 class TestRunningEnvironmentCommand:
     """The steps name the console scripts of the environment that raised them, by full path."""
 
     @pytest.fixture
     def scripts(self, monkeypatch, tmp_path: Path) -> Path:
+        # A virtual environment: python.exe and the console scripts share one folder.
         folder = tmp_path / "env o'brien" / "Scripts"
         folder.mkdir(parents=True)
         monkeypatch.setattr(sys, "executable", str(folder / "python.exe"))
+        _use_scripts_folder(monkeypatch, folder)
         return folder
 
     def test_windows_calls_the_script_by_path(self, scripts: Path) -> None:
@@ -226,12 +240,20 @@ class TestRunningEnvironmentCommand:
         expected = _shell_quote(str(scripts / "download-model"), windows=False)
         assert _command("download-model", windows=False) == expected
 
-    def test_bare_name_when_the_environment_has_no_such_script(
-        self, scripts: Path, monkeypatch
+    def test_a_base_install_keeps_its_scripts_below_the_root(
+        self, monkeypatch, tmp_path: Path
     ) -> None:
+        # A base Windows install: python.exe at the root, the console scripts in Scripts.
+        root = tmp_path / "Python313"
+        (root / "Scripts").mkdir(parents=True)
+        (root / "Scripts" / "download-model.exe").touch()
+        monkeypatch.setattr(sys, "executable", str(root / "python.exe"))
+        _use_scripts_folder(monkeypatch, root / "Scripts")
+        expected = "& " + _shell_quote(str(root / "Scripts" / "download-model.exe"), windows=True)
+        assert _command("download-model", windows=True) == expected
+
+    def test_bare_name_when_the_environment_has_no_such_script(self, scripts: Path) -> None:
         assert _command("hf", windows=True) == "hf"
-        assert _command("hf", windows=False) == "hf"
-        monkeypatch.setattr(sys, "executable", "")
         assert _command("hf", windows=False) == "hf"
 
 

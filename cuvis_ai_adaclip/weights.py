@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import os
 import shlex
-import sys
+import sysconfig
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -179,13 +179,12 @@ def _shell_quote(text: str, *, windows: bool) -> str:
 def _command(name: str, *, windows: bool) -> str:
     """``name`` as the console script of the Python environment running this process.
 
-    The full path runs without activating that environment (PowerShell runs a quoted path
-    only behind the call operator ``&``); the bare name when the environment has no such
-    script.
+    ``sysconfig`` names that environment's scripts folder: beside python.exe in a virtual
+    environment, ``Scripts`` below the root of a base Windows install. The full path runs
+    without activating the environment (PowerShell runs a quoted path only behind the call
+    operator ``&``); the bare name when the folder has no such script.
     """
-    if not sys.executable:
-        return name
-    script = Path(sys.executable).with_name(f"{name}.exe" if windows else name)
+    script = Path(sysconfig.get_path("scripts")) / (f"{name}.exe" if windows else name)
     if not script.is_file():
         return name
     quoted = _shell_quote(str(script), windows=windows)
@@ -199,7 +198,9 @@ def _access_message(registry_name: str) -> str:
     missing backbone names the backbone alone: the node may use another head or a local
     ``checkpoint_path``, so which head it needs is not known here. The missing weight's
     command carries ``--force``: core also reports a cached file of the wrong size as
-    missing, and only a forced download replaces it.
+    missing, and a forced download replaces it in a cache of symlinks (Linux, macOS,
+    Windows with Developer Mode). A cache of plain copies (Windows without Developer Mode)
+    keeps the damaged snapshot file, which has to be deleted first.
     """
     from cuvis_ai_core.data.model_weights import ModelWeights
 
