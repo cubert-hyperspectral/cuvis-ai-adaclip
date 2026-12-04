@@ -56,6 +56,14 @@ def test_declares_three_heads_and_the_backbone_with_full_pins() -> None:
     assert "Backbone" in CLIP_BACKBONE.used_for
 
 
+def test_mvtec_note_only_on_heads_trained_on_mvtec() -> None:
+    # MVTec AD (CC BY-NC-SA 4.0) is in the training data of these two heads only.
+    trained_on_mvtec = {"adaclip_mvtec_colondb", "adaclip_all"}
+    for entry in WEIGHTS:
+        has_note = "MVTec AD in the training data is licensed CC BY-NC-SA 4.0" in entry.description
+        assert has_note == (entry.name in trained_on_mvtec), entry.name
+
+
 def test_register_called_at_import() -> None:
     assert PLUGIN_NAME == "adaclip"
     for entry in WEIGHTS:
