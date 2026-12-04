@@ -79,9 +79,9 @@ class TestClipBackboneCacheDir:
 
 
 class TestClipBackboneAccessMessage:
-    """A backbone that is not cached names the gate and the commands for it and the default head."""
+    """A backbone that is not cached names the gate and the command for the backbone alone."""
 
-    def test_missing_backbone_names_the_gate_and_both_files(
+    def test_missing_backbone_names_the_gate_and_the_backbone_only(
         self, tmp_path: Path, monkeypatch
     ) -> None:
         from cuvis_ai_core.data.model_weights import ModelWeights, ModelWeightsMissingError
@@ -99,7 +99,8 @@ class TestClipBackboneAccessMessage:
             adaclip_upstream._seed_clip_backbone("ViT-L-14-336", tmp_path / "clip")
         message = str(info.value)
         assert "--repo-id cubert-gmbh/clip --filename ViT-L-14-336px.pt" in message
-        assert "--repo-id cubert-gmbh/adaclip --filename pretrained_all.pth" in message
+        # The head may be another one or a local checkpoint_path; only the backbone is known missing.
+        assert "--repo-id cubert-gmbh/adaclip" not in message
         assert f'--cache-dir "{tmp_path / "hf"}"' in message
 
 

@@ -155,8 +155,19 @@ class TestGatedMirrorMessage:
         self._assert_recipe(str(info.value), _entry("adaclip_all"))
 
     def test_gated_forced_redownload_names_the_gate(self, monkeypatch) -> None:
+        """With force, huggingface_hub puts a ValueError between core's error and the gate."""
+
         def fake_download(cls, name, **kwargs):
-            raise _gated_download_error()
+            response = httpx.Response(
+                401, request=httpx.Request("GET", "https://huggingface.co/cubert-gmbh/adaclip")
+            )
+            try:
+                try:
+                    raise GatedRepoError("401 Client Error: gated repo", response=response)
+                except GatedRepoError as gated:
+                    raise ValueError("Force download failed due to the above error.") from gated
+            except ValueError as forced:
+                raise ModelDownloadError("'adaclip_all': download failed") from forced
 
         monkeypatch.setattr(ModelWeights, "download_model", classmethod(fake_download))
         with pytest.raises(ModelDownloadError) as info:
