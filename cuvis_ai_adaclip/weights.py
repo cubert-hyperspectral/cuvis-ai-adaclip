@@ -191,8 +191,12 @@ def _command(name: str, *, windows: bool) -> str:
     return f"& {quoted}" if windows else quoted
 
 
-def _access_message(registry_name: str) -> str:
+def _access_message(registry_name: str, *, missing: bool) -> str:
     """What to do when ``registry_name`` is neither cached nor downloadable anonymously.
+
+    ``missing`` says the cache lacks the weight (offline); otherwise the gated mirror refused
+    a download, which a forced refresh also meets while a healthy copy sits in the cache, so
+    that message does not claim the cache is empty.
 
     A missing head comes with the backbone's command too, since every head runs on it. A
     missing backbone names the backbone alone: the node may use another head or a local
@@ -216,8 +220,13 @@ def _access_message(registry_name: str) -> str:
         for entry in entries
     )
     what = "the CLIP backbone" if needed is CLIP_BACKBONE else "the head and the CLIP backbone"
+    problem = (
+        "is not in the model cache and cannot be downloaded"
+        if missing
+        else "could not be downloaded"
+    )
     return (
-        f"AdaCLIP weight '{registry_name}' is not in the model cache and cannot be downloaded: "
+        f"AdaCLIP weight '{registry_name}' {problem}: "
         "the cubert-gmbh/adaclip and cubert-gmbh/clip mirrors are gated on Hugging Face "
         "because no licence covers these weights (experiments only), and the CuvisNEXT "
         "weights download leaves them out. Request access on the mirror's Hugging Face page, "
@@ -251,15 +260,18 @@ def explain_gated_weights(registry_name: str) -> Generator[None, None, None]:
 
     A ``ModelWeightsMissingError`` (not cached, downloading not allowed) and a
     ``ModelDownloadError`` caused by the hub's ``GatedRepoError`` are raised again as the
-    same class with the message of :func:`_access_message`; any other error passes through.
+    same class with the message of :func:`_access_message`; any other error, and any error
+    for a name this plugin does not declare, passes through unchanged.
     """
     from cuvis_ai_core.data.model_weights import ModelDownloadError, ModelWeightsMissingError
 
     try:
         yield
     except ModelDownloadError as exc:
-        if isinstance(exc, ModelWeightsMissingError) or _caused_by_gated_mirror(exc):
-            raise type(exc)(_access_message(registry_name)) from exc
+        missing = isinstance(exc, ModelWeightsMissingError)
+        declared = any(entry.name == registry_name for entry in WEIGHTS)
+        if declared and (missing or _caused_by_gated_mirror(exc)):
+            raise type(exc)(_access_message(registry_name, missing=missing)) from exc
         raise
 
 

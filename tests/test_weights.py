@@ -27,6 +27,7 @@ from cuvis_ai_adaclip.weights import (
     _command,
     _shell_quote,
     download_weights,
+    explain_gated_weights,
     get_local_weight_path,
     get_weights_dir,
     list_available_weights,
@@ -128,6 +129,7 @@ class TestGatedMirrorMessage:
         with pytest.raises(ModelWeightsMissingError) as info:
             download_weights("pretrained_all")
         self._assert_recipe(str(info.value), _entry("adaclip_all"))
+        assert "is not in the model cache" in str(info.value)
 
     def test_the_recipe_names_the_head_that_was_asked_for(self, monkeypatch) -> None:
         _stub_resolve(monkeypatch, error=ModelWeightsMissingError("not cached"))
@@ -144,6 +146,9 @@ class TestGatedMirrorMessage:
         assert not isinstance(info.value, ModelWeightsMissingError)
         assert info.value.__cause__ is core_error
         self._assert_recipe(str(info.value), _entry("adaclip_all"))
+        # A refused download says so; it does not claim the cache is empty.
+        assert "could not be downloaded" in str(info.value)
+        assert "is not in the model cache" not in str(info.value)
 
     def test_gated_forced_redownload_names_the_gate(self, monkeypatch) -> None:
         """With force, huggingface_hub puts a ValueError between core's error and the gate."""
@@ -161,6 +166,8 @@ class TestGatedMirrorMessage:
         with pytest.raises(ModelDownloadError) as info:
             download_weights("pretrained_all", force=True)
         self._assert_recipe(str(info.value), _entry("adaclip_all"))
+        # A refused refresh can leave a healthy file in the cache; the message must not deny it.
+        assert "is not in the model cache" not in str(info.value)
 
     def test_other_download_errors_pass_through_unchanged(self, monkeypatch) -> None:
         network_error = ModelDownloadError("'adaclip_all': the network is unreachable")
@@ -168,6 +175,13 @@ class TestGatedMirrorMessage:
         with pytest.raises(ModelDownloadError) as info:
             download_weights("pretrained_all")
         assert info.value is network_error
+
+    def test_a_name_the_plugin_does_not_declare_passes_through(self) -> None:
+        missing = ModelWeightsMissingError("'not_an_adaclip_weight' is not cached")
+        with pytest.raises(ModelWeightsMissingError) as info:
+            with explain_gated_weights("not_an_adaclip_weight"):
+                raise missing
+        assert info.value is missing
 
     def test_the_steps_name_this_environments_commands(self, monkeypatch, tmp_path: Path) -> None:
         windows = os.name == "nt"
