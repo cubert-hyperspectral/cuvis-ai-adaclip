@@ -9,7 +9,10 @@ a tiny config instead.
 
 from __future__ import annotations
 
+import httpx
 import torch
+from cuvis_ai_core.data.model_weights import ModelDownloadError
+from huggingface_hub.errors import GatedRepoError
 
 from method.adaclip import AdaCLIP
 from method.clip_model import CLIP
@@ -108,3 +111,32 @@ def install_tiny_model(detector, use_hsf: bool, k_clusters: int = 2) -> None:
 def rgb_batch(batch_size: int = 1, size: int = TINY_IMAGE_SIZE) -> torch.Tensor:
     """A random float32 RGB batch in [0, 1], BHWC, matching the detector's input port."""
     return torch.rand(batch_size, size, size, 3, dtype=torch.float32)
+
+
+def gated_repo_error(repo_id: str = "cubert-gmbh/adaclip") -> GatedRepoError:
+    """The hub's error for an anonymous download from a gated repository."""
+    response = httpx.Response(
+        401, request=httpx.Request("GET", f"https://huggingface.co/{repo_id}")
+    )
+    return GatedRepoError("401 Client Error: gated repo", response=response)
+
+
+def gated_download_error(repo_id: str = "cubert-gmbh/adaclip") -> ModelDownloadError:
+    """Core's error for a gated mirror, chained from the hub's GatedRepoError as core raises it."""
+    try:
+        try:
+            raise gated_repo_error(repo_id)
+        except GatedRepoError as exc:
+            raise ModelDownloadError(
+                f"'{repo_id}' is gated on Hugging Face; a Cubert mirror must be "
+                "public and ungated (registry mis-pin)."
+            ) from exc
+    except ModelDownloadError as err:
+        return err
+
+
+def command_line(message: str, entry) -> str:
+    """The one provisioning command in ``message`` that fetches ``entry``."""
+    pins = f"--repo-id {entry.repo_id} --filename {entry.filename} --revision {entry.revision}"
+    (line,) = [line for line in message.splitlines() if pins in line]
+    return line

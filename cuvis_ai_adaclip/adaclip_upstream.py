@@ -26,7 +26,13 @@ from method.custom_clip import (
     get_model_config,
 )
 
-from .weights import CLIP_BACKBONE, CLIP_BACKBONE_NAME, download_weights, list_available_weights
+from .weights import (
+    CLIP_BACKBONE,
+    CLIP_BACKBONE_NAME,
+    download_weights,
+    explain_gated_weights,
+    list_available_weights,
+)
 
 # OpenCLIP backbone name -> cuvis-ai-core registry name. Only mirrored backbones;
 # any other name keeps the vendored loader's download from OpenAI.
@@ -44,7 +50,8 @@ def _seed_clip_backbone(backbone: str, cache_dir: Path) -> None:
         return
     from cuvis_ai_core.data.model_weights import ModelWeights
 
-    ModelWeights.materialize(registry_name, cache_dir)
+    with explain_gated_weights(registry_name):
+        ModelWeights.materialize(registry_name, cache_dir)
 
 
 class AdaCLIPModel(nn.Module):

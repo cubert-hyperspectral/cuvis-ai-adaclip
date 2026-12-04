@@ -258,15 +258,27 @@ needs to be set to `false`.
 
 ## Pre-trained Weights
 
-The three checkpoints released by the AdaCLIP authors are mirrored unchanged at
-[`cubert-gmbh/adaclip`](https://huggingface.co/cubert-gmbh/adaclip) and served through
-cuvis-ai-core's weight registry. `download_weights` returns the cached file and downloads it
-when online; the sandboxed runtime is offline, so provision once with `download-model`:
+**Licence and access.** The three checkpoints released by the AdaCLIP authors are mirrored
+unchanged at [`cubert-gmbh/adaclip`](https://huggingface.co/cubert-gmbh/adaclip) and declared
+in cuvis-ai-core's weight registry. No licence statement covers these weights: the AdaCLIP and
+OpenAI repositories publish only their code, under MIT. The heads were trained on auxiliary datasets
+that include MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Use the weights
+for experiments only. Both mirrors are gated on Hugging Face (manual approval). The registry
+downloads anonymously, and from cuvis-ai 0.22.12 on its plugin catalog leaves these weights
+out, so neither `download-model download adaclip_all` nor the CuvisNEXT weights download
+fetches them.
+Request access on each mirror's Hub page, then provision the head you use and the CLIP
+backbone while logged in to Hugging Face (`hf auth login`, or `HF_TOKEN` set):
 
 ```bash
-uv run download-model download adaclip_all
-uv run download-model download clip_vit_l_14_336   # the CLIP ViT-L/14@336px backbone
+uv run download-model download --repo-id cubert-gmbh/adaclip --filename pretrained_all.pth --revision 16153b4ba74c2fe54a99679fc2e1b1e29993dc3f
+uv run download-model download --repo-id cubert-gmbh/clip --filename ViT-L-14-336px.pt --revision a223b3db0b7bd1b55cf8f6421629b30b46c995de
 ```
+
+`download_weights` and the offline runtime then find the files in the cache. To provision for
+another runtime, such as CuvisNEXT's, add `--cache-dir` with the folder that runtime reads; an
+AdaCLIP node that finds no weights raises an error with the commands it needs and that folder
+filled in.
 
 ```python
 from cuvis_ai_adaclip import list_available_weights, download_weights

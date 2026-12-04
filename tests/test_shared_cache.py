@@ -7,16 +7,19 @@ model construction / weight download stubbed out (no network, no real CLIP backb
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from conftest import command_line, gated_download_error
 from torch import nn
 
 from cuvis_ai_adaclip import adaclip_upstream
 from cuvis_ai_adaclip.adaclip_upstream import AdaCLIPModel
 from cuvis_ai_adaclip.node import adaclip_node
 from cuvis_ai_adaclip.node.adaclip_node import AdaCLIPDetector
+from cuvis_ai_adaclip.weights import CLIP_BACKBONE, _shell_quote
 
 pytestmark = pytest.mark.unit
 
@@ -76,6 +79,59 @@ class TestClipBackboneCacheDir:
         expected = Path.home() / ".cache" / "clip"
         assert captured["cache_dir"] == str(expected)
         assert captured["materialize"] == ("clip_vit_l_14_336", expected)
+
+
+class TestClipBackboneAccessMessage:
+    """A backbone that is not cached names the gate and the command for the backbone alone."""
+
+    def test_missing_backbone_names_the_gate_and_the_backbone_only(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        from cuvis_ai_core.data.model_weights import ModelWeights, ModelWeightsMissingError
+
+        cache = tmp_path / "o'brien $HOME" / "hf"
+        monkeypatch.setattr(ModelWeights, "default_cache_dir", classmethod(lambda cls: cache))
+
+        def fake_materialize(cls, name, dest_dir, **kwargs):
+            raise ModelWeightsMissingError(f"'{name}' is not in the model cache")
+
+        monkeypatch.setattr(ModelWeights, "materialize", classmethod(fake_materialize))
+
+        with pytest.raises(ModelWeightsMissingError, match="gated") as info:
+            adaclip_upstream._seed_clip_backbone("ViT-L-14-336", tmp_path / "clip")
+        message = str(info.value)
+        line = command_line(message, CLIP_BACKBONE)
+        assert line.endswith("--force")
+        # The head may be another one or a local checkpoint_path; only the backbone is missing.
+        assert "--repo-id cubert-gmbh/adaclip" not in message
+        assert f"--cache-dir {_shell_quote(str(cache), windows=os.name == 'nt')}" in line
+
+    def test_gated_backbone_names_the_gate_and_the_backbone_only(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        from cuvis_ai_core.data.model_weights import (
+            ModelDownloadError,
+            ModelWeights,
+            ModelWeightsMissingError,
+        )
+
+        monkeypatch.setattr(
+            ModelWeights, "default_cache_dir", classmethod(lambda cls: tmp_path / "hf")
+        )
+        core_error = gated_download_error("cubert-gmbh/clip")
+
+        def fake_materialize(cls, name, dest_dir, **kwargs):
+            raise core_error
+
+        monkeypatch.setattr(ModelWeights, "materialize", classmethod(fake_materialize))
+
+        with pytest.raises(ModelDownloadError, match="gated") as info:
+            adaclip_upstream._seed_clip_backbone("ViT-L-14-336", tmp_path / "clip")
+        assert not isinstance(info.value, ModelWeightsMissingError)
+        assert info.value.__cause__ is core_error
+        message = str(info.value)
+        assert command_line(message, CLIP_BACKBONE).endswith("--force")
+        assert "--repo-id cubert-gmbh/adaclip" not in message
 
 
 class _StubAdaCLIPModel(nn.Module):

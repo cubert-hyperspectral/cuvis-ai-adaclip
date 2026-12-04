@@ -41,8 +41,10 @@ def test_declares_three_heads_and_the_backbone_with_full_pins() -> None:
         assert isinstance(entry, PluginWeightEntry)
         assert len(entry.revision) == 40 and len(entry.sha256) == 64
         assert entry.size_bytes > 0
-        assert entry.license == "unspecified (code: MIT)" and entry.license_file is None
+        assert entry.license == "unspecified (code: MIT); experiments only"
+        assert entry.license_file is None
         assert entry.used_for and entry.summary and entry.description
+        assert "Experiments only" in entry.description and "gated" in entry.description
     for head in _heads():
         assert head.repo_id == "cubert-gmbh/adaclip"
         assert head.aliases == [head.filename.removesuffix(".pth")]
@@ -52,6 +54,14 @@ def test_declares_three_heads_and_the_backbone_with_full_pins() -> None:
     assert CLIP_BACKBONE.repo_id == "cubert-gmbh/clip"
     assert CLIP_BACKBONE.selected_by is None and CLIP_BACKBONE.default is False
     assert "Backbone" in CLIP_BACKBONE.used_for
+
+
+def test_mvtec_note_only_on_heads_trained_on_mvtec() -> None:
+    # MVTec AD (CC BY-NC-SA 4.0) is in the training data of these two heads only.
+    trained_on_mvtec = {"adaclip_mvtec_colondb", "adaclip_all"}
+    for entry in WEIGHTS:
+        has_note = "MVTec AD in the training data is licensed CC BY-NC-SA 4.0" in entry.description
+        assert has_note == (entry.name in trained_on_mvtec), entry.name
 
 
 def test_register_called_at_import() -> None:
