@@ -258,8 +258,10 @@ needs to be set to `false`.
 
 ## Pre-trained Weights
 
-**Licence and access.** No licence statement covers these weights: the AdaCLIP and OpenAI
-repositories publish only their code, under MIT. The heads were trained on auxiliary datasets
+**Licence and access.** The three checkpoints released by the AdaCLIP authors are mirrored
+unchanged at [`cubert-gmbh/adaclip`](https://huggingface.co/cubert-gmbh/adaclip) and declared
+in cuvis-ai-core's weight registry. No licence statement covers these weights: the AdaCLIP and
+OpenAI repositories publish only their code, under MIT. The heads were trained on auxiliary datasets
 that include MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Use the weights
 for experiments only. Both mirrors are gated on Hugging Face (manual approval). The registry
 downloads anonymously, and from cuvis-ai 0.22.12 on its plugin catalog leaves these weights
@@ -277,11 +279,6 @@ uv run download-model download --repo-id cubert-gmbh/clip --filename ViT-L-14-33
 another runtime, such as CuvisNEXT's, add `--cache-dir` with the folder that runtime reads; an
 AdaCLIP node that finds no weights raises an error with the commands it needs and that folder
 filled in.
-
-The three checkpoints released by the AdaCLIP authors are mirrored unchanged at
-[`cubert-gmbh/adaclip`](https://huggingface.co/cubert-gmbh/adaclip) and served through
-cuvis-ai-core's weight registry. `download_weights` returns the cached file; the sandboxed
-runtime is offline, so provision the files once with the `--repo-id` commands above.
 
 ```python
 from cuvis_ai_adaclip import list_available_weights, download_weights

@@ -6,6 +6,7 @@ nothing touches the network or the Hugging Face cache.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import httpx
@@ -21,6 +22,7 @@ from cuvis_ai_adaclip.weights import (
     ADACLIP_WEIGHTS,
     CLIP_BACKBONE,
     WEIGHTS,
+    _shell_quote,
     download_weights,
     get_local_weight_path,
     get_weights_dir,
@@ -121,7 +123,8 @@ class TestGatedMirrorMessage:
 
     @pytest.fixture(autouse=True)
     def _cache(self, monkeypatch, tmp_path: Path) -> None:
-        self.cache = tmp_path / "hf"
+        # A quote and a dollar sign: both must reach download-model literally.
+        self.cache = tmp_path / "o'brien $HOME" / "hf"
         monkeypatch.setattr(ModelWeights, "default_cache_dir", classmethod(lambda cls: self.cache))
 
     def _assert_recipe(self, message: str, head) -> None:
@@ -130,7 +133,7 @@ class TestGatedMirrorMessage:
             assert (
                 f"--repo-id {entry.repo_id} --filename {entry.filename} --revision {entry.revision}"
             ) in message
-        assert f'--cache-dir "{self.cache}"' in message
+        assert f"--cache-dir {_shell_quote(str(self.cache), windows=os.name == 'nt')}" in message
 
     def test_offline_miss_names_the_gate_and_both_files(self, monkeypatch) -> None:
         _stub_resolve(monkeypatch, error=ModelWeightsMissingError("'adaclip_all' is not cached"))
@@ -180,6 +183,18 @@ class TestGatedMirrorMessage:
         with pytest.raises(ModelDownloadError) as info:
             download_weights("pretrained_all")
         assert info.value is network_error
+
+
+class TestShellQuote:
+    """The cache folder in the access steps pastes into the platform's shell unchanged."""
+
+    def test_windows_quotes_for_powershell(self) -> None:
+        quoted = _shell_quote(r"C:\Users\o'brien\$HOME\hf", windows=True)
+        assert quoted == r"'C:\Users\o''brien\$HOME\hf'"
+
+    def test_posix_quotes_for_sh(self) -> None:
+        quoted = _shell_quote("/home/o'brien/$HOME/hf", windows=False)
+        assert quoted == "'/home/o'\"'\"'brien/$HOME/hf'"
 
 
 class TestGetLocalWeightPath:

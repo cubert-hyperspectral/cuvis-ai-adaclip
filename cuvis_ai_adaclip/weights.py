@@ -24,8 +24,8 @@ repositories publish only their code, under MIT), and the heads' training data i
 MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Every row is labelled
 "experiments only". Both mirrors are gated on Hugging Face (manual approval); the
 registry downloads anonymously and cannot fetch them, and from cuvis-ai 0.22.12 on its
-plugin catalog leaves these rows out, so the CuvisNEXT weights download does too. After access is granted on the
-mirror's Hub page, provision a file while logged in to Hugging Face with
+plugin catalog leaves these rows out, so the CuvisNEXT weights download does too. After
+access is granted on the mirror's Hub page, provision a file while logged in to Hugging Face with
 ``download-model download --repo-id <mirror> --filename <file> --revision <pin>``
 (pins below); ``download_weights`` and the offline runtime then find it in the cache. A
 node that finds neither the head nor the backbone raises these steps
@@ -35,6 +35,7 @@ node that finds neither the head nor the backbone raises these steps
 from __future__ import annotations
 
 import os
+import shlex
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -155,6 +156,17 @@ WEIGHTS: tuple[PluginWeightEntry, ...] = (
 """Every weight the adaclip nodes load: the three heads (picked by ``weight_name``) and the backbone."""
 
 
+def _shell_quote(text: str, *, windows: bool) -> str:
+    """Quote ``text`` as one shell argument in which nothing expands.
+
+    On Windows the steps are pasted into PowerShell, where single quotes keep every
+    character and a quote inside is written twice; elsewhere ``shlex.quote`` quotes for sh.
+    """
+    if windows:
+        return "'" + text.replace("'", "''") + "'"
+    return shlex.quote(text)
+
+
 def _access_message(registry_name: str) -> str:
     """What to do when ``registry_name`` is neither cached nor downloadable anonymously.
 
@@ -164,12 +176,12 @@ def _access_message(registry_name: str) -> str:
     """
     from cuvis_ai_core.data.model_weights import ModelWeights
 
-    cache_dir = ModelWeights.default_cache_dir()
+    cache_dir = _shell_quote(str(ModelWeights.default_cache_dir()), windows=os.name == "nt")
     needed = next(entry for entry in WEIGHTS if entry.name == registry_name)
     entries = (needed,) if needed is CLIP_BACKBONE else (needed, CLIP_BACKBONE)
     commands = "\n".join(
         f"  download-model download --repo-id {entry.repo_id} --filename {entry.filename} "
-        f'--revision {entry.revision} --cache-dir "{cache_dir}"'
+        f"--revision {entry.revision} --cache-dir {cache_dir}"
         for entry in entries
     )
     what = "the CLIP backbone" if needed is CLIP_BACKBONE else "the head and the CLIP backbone"
@@ -276,7 +288,11 @@ def download_weights(weight_name: str, force: bool = False) -> Path:
     ValueError
         Unknown ``weight_name``.
     cuvis_ai_core.data.model_weights.ModelWeightsMissingError
-        The weight is not cached and downloading is not allowed (offline child).
+        The weight is not cached and downloading is not allowed (offline child). The
+        message holds the access steps of :func:`explain_gated_weights`.
+    cuvis_ai_core.data.model_weights.ModelDownloadError
+        The download failed. A refusal by the gated mirror carries the same access steps;
+        any other failure passes through unchanged.
     """
     cfg = _config(weight_name)
     from cuvis_ai_core.data.model_weights import ModelWeights

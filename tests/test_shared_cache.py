@@ -7,6 +7,7 @@ model construction / weight download stubbed out (no network, no real CLIP backb
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -17,6 +18,7 @@ from cuvis_ai_adaclip import adaclip_upstream
 from cuvis_ai_adaclip.adaclip_upstream import AdaCLIPModel
 from cuvis_ai_adaclip.node import adaclip_node
 from cuvis_ai_adaclip.node.adaclip_node import AdaCLIPDetector
+from cuvis_ai_adaclip.weights import _shell_quote
 
 pytestmark = pytest.mark.unit
 
@@ -86,9 +88,8 @@ class TestClipBackboneAccessMessage:
     ) -> None:
         from cuvis_ai_core.data.model_weights import ModelWeights, ModelWeightsMissingError
 
-        monkeypatch.setattr(
-            ModelWeights, "default_cache_dir", classmethod(lambda cls: tmp_path / "hf")
-        )
+        cache = tmp_path / "o'brien $HOME" / "hf"
+        monkeypatch.setattr(ModelWeights, "default_cache_dir", classmethod(lambda cls: cache))
 
         def fake_materialize(cls, name, dest_dir, **kwargs):
             raise ModelWeightsMissingError(f"'{name}' is not in the model cache")
@@ -99,9 +100,9 @@ class TestClipBackboneAccessMessage:
             adaclip_upstream._seed_clip_backbone("ViT-L-14-336", tmp_path / "clip")
         message = str(info.value)
         assert "--repo-id cubert-gmbh/clip --filename ViT-L-14-336px.pt" in message
-        # The head may be another one or a local checkpoint_path; only the backbone is known missing.
+        # The head may be another one or a local checkpoint_path; only the backbone is missing.
         assert "--repo-id cubert-gmbh/adaclip" not in message
-        assert f'--cache-dir "{tmp_path / "hf"}"' in message
+        assert f"--cache-dir {_shell_quote(str(cache), windows=os.name == 'nt')}" in message
 
 
 class _StubAdaCLIPModel(nn.Module):
