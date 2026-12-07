@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The README and the docstring of `cuvis_ai_adaclip/weights.py` say that cuvis-ai's plugin catalog leaves the AdaCLIP and CLIP weights out from cuvis-ai 0.23.2 on (was 0.22.12, which was tagged but never published to PyPI).
+- Security: the locked environment moves filelock from 4.2.8 to 4.3.3 for the advisories fixed in filelock 4.3.0, which pip-audit reports against 4.2.8. No other locked package changes.
 
 ## 0.6.2 - 2026-12-04
 
