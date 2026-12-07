@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The README and the docstring of `cuvis_ai_adaclip/weights.py` say that cuvis-ai's plugin catalog leaves the AdaCLIP and CLIP weights out from cuvis-ai 0.23.2 on (was 0.22.12, which was tagged but never published to PyPI).
+- Security: the locked environment moves filelock from 4.2.8 to 4.3.3 for the advisories fixed in filelock 4.3.0, which pip-audit reports against 4.2.8. No other locked package changes.
+
 ## 0.6.2 - 2026-12-04
 
 - The three AdaCLIP heads and the CLIP ViT-L/14 at 336 px backbone are labelled for experiments only: their licence field reads `unspecified (code: MIT); experiments only` (was `unspecified (code: MIT)`), and each description says why. No licence statement covers the weights, and the training data of `adaclip_all` and `adaclip_mvtec_colondb` includes MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use).

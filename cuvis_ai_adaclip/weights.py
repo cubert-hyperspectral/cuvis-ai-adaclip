@@ -4,7 +4,7 @@
 authors released (mirrored unchanged under ``cubert-gmbh/adaclip``) and the OpenAI
 CLIP ViT-L/14 at 336 px backbone every head was trained on (``cubert-gmbh/clip``).
 ``cuvis_ai_adaclip/__init__`` registers the tuple with ``ModelWeights`` at import. From
-cuvis-ai 0.22.12 on, cuvis-ai's adaclip manifest leaves the ``weights:`` block out because
+cuvis-ai 0.23.2 on, cuvis-ai's adaclip manifest leaves the ``weights:`` block out because
 the mirrors are gated (see below), so CuvisNEXT and its installer do not provision these
 files. The pins come from ``tools/mirror_weights.py`` in cuvis-ai-core.
 
@@ -23,7 +23,7 @@ Licence and access: no licence statement covers the weights (the AdaCLIP and Ope
 repositories publish only their code, under MIT), and the heads' training data includes
 MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Every row is labelled
 "experiments only". Both mirrors are gated on Hugging Face (manual approval); the
-registry downloads anonymously and cannot fetch them, and from cuvis-ai 0.22.12 on its
+registry downloads anonymously and cannot fetch them, and from cuvis-ai 0.23.2 on its
 plugin catalog leaves these rows out, so the CuvisNEXT weights download does too. After
 access is granted on the mirror's Hub page, provision a file while logged in to Hugging Face with
 ``download-model download --repo-id <mirror> --filename <file> --revision <pin>``

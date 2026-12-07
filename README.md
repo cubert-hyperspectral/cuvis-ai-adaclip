@@ -264,7 +264,7 @@ in cuvis-ai-core's weight registry. No licence statement covers these weights: t
 OpenAI repositories publish only their code, under MIT. The heads were trained on auxiliary datasets
 that include MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Use the weights
 for experiments only. Both mirrors are gated on Hugging Face (manual approval). The registry
-downloads anonymously, and from cuvis-ai 0.22.12 on its plugin catalog leaves these weights
+downloads anonymously, and from cuvis-ai 0.23.2 on its plugin catalog leaves these weights
 out, so neither `download-model download adaclip_all` nor the CuvisNEXT weights download
 fetches them.
 Request access on each mirror's Hub page, then provision the head you use and the CLIP
