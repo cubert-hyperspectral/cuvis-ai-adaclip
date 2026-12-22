@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cuvis-ai-adaclip"
 dynamic = ["version"]
-description = "AdaCLIP (ECCV 2024) with a cuvis.ai-compatible plugin package."
+description = "AdaCLIP (ECCV 2024) with a CUVIS.AI-compatible plugin package."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "MIT"

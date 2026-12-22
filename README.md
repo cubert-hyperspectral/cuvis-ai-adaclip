@@ -1,11 +1,11 @@
-# AdaCLIP Plugin for cuvis.ai
+# AdaCLIP Plugin for CUVIS.AI
 
 [![CI Status](https://github.com/cubert-hyperspectral/cuvis-ai-adaclip/actions/workflows/ci.yml/badge.svg)](https://github.com/cubert-hyperspectral/cuvis-ai-adaclip/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/cubert-hyperspectral/cuvis-ai-adaclip/branch/main/graph/badge.svg)](https://codecov.io/gh/cubert-hyperspectral/cuvis-ai-adaclip)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/)
 
-A **[cuvis.ai](https://github.com/cubert-hyperspectral/cuvis-ai) plugin** for [AdaCLIP](https://arxiv.org/abs/2407.15795), a zero-shot anomaly detection method that adapts CLIP with hybrid learnable prompts for hyperspectral imaging.
+A **[CUVIS.AI](https://github.com/cubert-hyperspectral/cuvis-ai) plugin** for [AdaCLIP](https://arxiv.org/abs/2407.15795), a zero-shot anomaly detection method that adapts CLIP with hybrid learnable prompts for hyperspectral imaging.
 
 > **Note**: For the original AdaCLIP repository and training code, see [README_UPSTREAM.md](README_UPSTREAM.md).
 
@@ -14,7 +14,7 @@ A **[cuvis.ai](https://github.com/cubert-hyperspectral/cuvis-ai) plugin** for [A
 ### Prerequisites
 
 - [uv](https://docs.astral.sh/uv/) (Python dependency manager)
-- [cuvis.ai framework](https://github.com/cubert-hyperspectral/cuvis-ai) (automatically installed as dependency)
+- [CUVIS.AI framework](https://github.com/cubert-hyperspectral/cuvis-ai) (automatically installed as dependency)
 
 The plugin itself does not depend on the cuvis SDK, and it does not hard-depend on the
 sibling `cuvis-ai-dataloader` plugin. The cu3s example scripts under
@@ -43,7 +43,7 @@ cd cuvis-ai-adaclip
 uv sync --all-extras --dev
 ```
 
-> **Note**: The `cuvis.ai` framework is automatically installed as a dependency. For local development with editable `cuvis.ai`, clone it at the same level as this repository (see `pyproject.toml` path dependencies).
+> **Note**: The CUVIS.AI framework is automatically installed as a dependency. For local development with editable CUVIS.AI, clone it at the same level as this repository (see `pyproject.toml` path dependencies).
 
 ### Enable Git Hooks
 
@@ -185,7 +185,7 @@ uv run python examples/statistical/statistical_baseline.py \
 
 ### Plugin & gRPC Examples
 
-See the [cuvis.ai repository examples](https://github.com/cubert-hyperspectral/cuvis.ai/tree/main/examples):
+See the [CUVIS.AI repository examples](https://github.com/cubert-hyperspectral/cuvis.ai/tree/main/examples):
 - `plugin/plugin_example.py` - NodeRegistry plugin loading
 - `grpc/adaclip_client.py` - Basic gRPC workflow
 - `grpc/adaclip_cir_false_color_client.py` - CIR via gRPC
@@ -194,7 +194,7 @@ See the [cuvis.ai repository examples](https://github.com/cubert-hyperspectral/c
 
 ### `AdaCLIPDetector`
 
-A cuvis.ai `Node` for zero-shot anomaly detection on RGB images.
+A CUVIS.AI `Node` for zero-shot anomaly detection on RGB images.
 
 **Inputs:**
 - `rgb_image`: `torch.Tensor` of shape `[B, H, W, 3]` (float32, 0-1 or 0-255)
@@ -265,7 +265,7 @@ OpenAI repositories publish only their code, under MIT. The heads were trained o
 that include MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Use the weights
 for experiments only. Both mirrors are gated on Hugging Face (manual approval). The registry
 downloads anonymously, and from cuvis-ai 0.23.2 on its plugin catalog leaves these weights
-out, so neither `download-model download adaclip_all` nor the CuvisNEXT weights download
+out, so neither `download-model download adaclip_all` nor the CUVIS.NEXT weights download
 fetches them.
 Request access on each mirror's Hub page, then provision the head you use and the CLIP
 backbone while logged in to Hugging Face (`hf auth login`, or `HF_TOKEN` set):
@@ -276,7 +276,7 @@ uv run download-model download --repo-id cubert-gmbh/clip --filename ViT-L-14-33
 ```
 
 `download_weights` and the offline runtime then find the files in the cache. To provision for
-another runtime, such as CuvisNEXT's, add `--cache-dir` with the folder that runtime reads; an
+another runtime, such as CUVIS.NEXT, add `--cache-dir` with the folder that runtime reads; an
 AdaCLIP node that finds no weights raises an error with the commands it needs and that folder
 filled in.
 
@@ -326,7 +326,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and upgrade guidance.
 ## Compatibility
 
 - **Python**: 3.11
-- **PyTorch**: Provided by cuvis.ai dependency
+- **PyTorch**: Provided by CUVIS.AI dependency
 - **CUDA**: GPU recommended for optimal performance
 
 ## Citation
@@ -349,4 +349,4 @@ MIT License (see [LICENSE](LICENSE) file)
 ## Acknowledgments
 
 - Original AdaCLIP: [caoyunkang/AdaCLIP](https://github.com/caoyunkang/AdaCLIP)
-- cuvis.ai framework: [cubert-hyperspectral/cuvis.ai](https://github.com/cubert-hyperspectral/cuvis.ai)
+- CUVIS.AI framework: [cubert-hyperspectral/cuvis.ai](https://github.com/cubert-hyperspectral/cuvis.ai)

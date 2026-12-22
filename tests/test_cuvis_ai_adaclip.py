@@ -1,6 +1,6 @@
 """Tests for cuvis_ai_adaclip plugin (AdaCLIP wrapper + node).
 
-These tests mirror the behavior of cuvis.ai's own AdaCLIP tests but
+These tests mirror the behavior of the AdaCLIP tests in CUVIS.AI but
 operate on the plugin package that lives inside the forked AdaCLIP repo.
 """
 
@@ -258,7 +258,7 @@ class TestAdaCLIPDetectorNode:
     def test_detector_outputs_on_model_device(self) -> None:
         """Test that AdaCLIPDetector returns outputs on the model's device.
 
-        Device placement is handled by cuvis.ai's pipeline.to(); the node should not
+        Device placement is handled by the pipeline.to() of CUVIS.AI; the node should not
         move outputs to match the input device.
         """
         detector = AdaCLIPDetector()
@@ -305,23 +305,23 @@ class TestAdaCLIPModelWrapper:
 
 
 # ============================================================================
-# Integration Tests with cuvis.ai pipeline
+# Integration Tests with CUVIS.AI pipeline
 # ============================================================================
 
 
 class TestIntegrationWithCuvisAI:
-    """Integration tests for AdaCLIPDetector with cuvis.ai pipeline components."""
+    """Integration tests for AdaCLIPDetector with CUVIS.AI pipeline components."""
 
     def test_band_selector_to_detector_pipeline(self) -> None:
         """Test a simple FixedWavelengthSelector -> AdaCLIPDetector pipeline wiring.
 
-        Uses CuvisPipeline (current cuvis.ai API) instead of the legacy CuvisCanvas.
+        Uses CuvisPipeline (current CUVIS.AI API) instead of the legacy CuvisCanvas.
         """
         try:
             from cuvis_ai.node import FixedWavelengthSelector
             from cuvis_ai_core.pipeline.pipeline import CuvisPipeline
         except Exception as exc:  # pragma: no cover - optional dependency
-            pytest.skip(f"cuvis.ai integration not available: {exc}")
+            pytest.skip(f"CUVIS.AI integration not available: {exc}")
 
         pipeline = CuvisPipeline("test_band_to_adaclip_plugin")
 
@@ -343,7 +343,7 @@ class TestIntegrationWithCuvisAI:
             from cuvis_ai.node.data import LentilsAnomalyDataNode
             from cuvis_ai_core.pipeline.pipeline import CuvisPipeline
         except Exception as exc:  # pragma: no cover - optional dependency
-            pytest.skip(f"cuvis.ai integration not available: {exc}")
+            pytest.skip(f"CUVIS.AI integration not available: {exc}")
 
         pipeline = CuvisPipeline("test_baseline_adaclip_plugin")
         data_node = LentilsAnomalyDataNode(

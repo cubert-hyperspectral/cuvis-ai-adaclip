@@ -1,7 +1,7 @@
 # Copilot Coding Agent Instructions for cuvis-ai-adaclip
 
 ## Project Overview
-- **cuvis-ai-adaclip** is a plugin package for the cuvis.ai framework, providing AdaCLIP-based zero-shot anomaly detection for hyperspectral imaging.
+- **cuvis-ai-adaclip** is a plugin package for the CUVIS.AI framework, providing AdaCLIP-based zero-shot anomaly detection for hyperspectral imaging.
 - Major components: `cuvis_ai_adaclip/` (plugin code), `method/` (upstream AdaCLIP), `configs/` (YAML configs), `tests/`, and `model_configs/`.
 - The upstream AdaCLIP code (`method/`, `dataset/`, `adaclip_tools/`, `loss.py`, `train.py`, `test.py`, `app.py`) is vendored and excluded from linting.
 
@@ -34,7 +34,7 @@
 - Use only open-source, permissive dependencies (MIT/BSD/Apache-2.0).
 - Keep docstrings concise; use Google/NumPy style for public APIs.
 - Use `uv run` for all commands to ensure correct environment.
-- Do not modify upstream code in `method/`, `dataset/`, `adaclip_tools/`.
+- Do not modify upstream code in `method/`, `dataset/`, `adaclip_tools/`. One exception exists: `method/custom_clip.py` reads the CLIP archive with `method/torchscript_archive.py` instead of `torch.jit.load`, which torch 2.16 no longer has. Keep it when the upstream code is refreshed; `tests/test_torchscript_archive.py` covers it.
 
 ## Examples
 - Run tests: `uv run pytest tests/ -m "not gpu"`

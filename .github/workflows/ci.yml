@@ -17,13 +17,20 @@ permissions:
 
 jobs:
   test:
-    name: Run tests with coverage (Python ${{ matrix.python-version }})
+    name: Run tests with coverage (Python ${{ matrix.python-version }}${{ matrix.torch && format(', torch {0}', matrix.torch) || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         # Both ends of requires-python (>=3.11,<3.14).
         python-version: ["3.11", "3.13"]
+        # Empty: the locked torch. The extra run takes a torch without TorchScript's
+        # script, trace and load, which a fresh pip install gets.
+        torch: [""]
+        include:
+          - python-version: "3.11"
+            torch: "2.16.0"
+            torchvision: "0.29.2"
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     container:
@@ -59,9 +66,17 @@ jobs:
         run: |
           uv sync --locked --all-extras
 
+      - name: Replace the locked torch
+        if: matrix.torch
+        run: |
+          uv pip install --index-url https://download.pytorch.org/whl/cpu \
+            "torch==${{ matrix.torch }}" "torchvision==${{ matrix.torchvision }}"
+          uv run --no-sync python -c "import torch; assert torch.__version__.startswith('${{ matrix.torch }}'), torch.__version__"
+
+      # --no-sync: a plain `uv run` would put the locked torch back.
       - name: Run tests with coverage
         run: |
-          uv run pytest tests/ \
+          uv run --no-sync pytest tests/ \
             -m "not gpu" \
             --cov=cuvis_ai_adaclip \
             --cov-report=xml \
@@ -69,7 +84,7 @@ jobs:
             -v
 
       - name: Upload coverage to Codecov
-        if: matrix.python-version == '3.11'
+        if: matrix.python-version == '3.11' && !matrix.torch
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -169,7 +184,12 @@ jobs:
           # PYSEC-2026-3447 (setuptools): fixed in 83.0.0, but the pinned torch 2.12.0 wheel requires
           # setuptools<82, so the cap lifts with the next torch line; the flaw only affects building
           # sdists on macOS. GHSA-xmj3-9gf7-h52w (setuptools): fixed in 84.1.0, behind the same cap.
-          uv run pip-audit --desc on --skip-editable --ignore-vuln CVE-2025-3000 --ignore-vuln PYSEC-2026-3447 --ignore-vuln GHSA-xmj3-9gf7-h52w
+          # CVE-2026-137940 (pillow): an ImageMath divide or modulo of INT32_MIN by -1 crashes the
+          # process. No pillow release carries a fix yet, and the package uses no ImageMath.
+          # CVE-2026-145808 (transformers): the `transformers serve` command lets a client load models
+          # its pin should refuse. Fixed in 5.25.0, which needs huggingface-hub 2. The package only
+          # loads tokenizers and starts no serve command.
+          uv run pip-audit --desc on --skip-editable --ignore-vuln CVE-2025-3000 --ignore-vuln PYSEC-2026-3447 --ignore-vuln GHSA-xmj3-9gf7-h52w --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-145808
 
       - name: Run detect-secrets
         run: |

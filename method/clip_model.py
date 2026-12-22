@@ -396,23 +396,6 @@ def build_model_from_openai_state_dict(
     return model.eval()
 
 
-def trace_model(model, batch_size=256, device=torch.device("cpu")):
-    model.eval()
-    image_size = model.visual.image_size
-    example_images = torch.ones((batch_size, 3, image_size, image_size), device=device)
-    example_text = torch.zeros((batch_size, model.context_length), dtype=torch.int, device=device)
-    model = torch.jit.trace_module(
-        model,
-        inputs=dict(
-            forward=(example_images, example_text),
-            encode_text=(example_text,),
-            encode_image=(example_images,),
-        ),
-    )
-    model.visual.image_size = image_size
-    return model
-
-
 def resize_pos_embed(state_dict, model, interpolation: str = "bicubic"):
     # Rescale the grid of position embeddings when loading from state_dict
     old_pos_embed = state_dict.get("visual.positional_embedding", None)
