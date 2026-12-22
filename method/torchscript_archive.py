@@ -75,7 +75,10 @@ def is_torchscript_archive(path):
 
 
 def read_torchscript_state_dict(path):
-    """Return the tensors of a TorchScript archive on the CPU, named as in its ``state_dict()``."""
+    """Return every tensor of a TorchScript archive on the CPU, by its dotted name.
+
+    For OpenAI's CLIP files these are the entries of ``state_dict()``, in the same order.
+    """
     with zipfile.ZipFile(path) as archive:
         root = archive.namelist()[0].split("/")[0]
         module = _TensorUnpickler(archive, root).load()
