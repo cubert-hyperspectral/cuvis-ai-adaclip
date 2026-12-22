@@ -7,6 +7,7 @@
 - CI runs the test suite on torch 2.16.0 too, next to the locked 2.12.
 - Security: the locked environment moves docutils to 0.23.2 and filelock to 4.7.0 for the advisories published in December. The CI audit ignores CVE-2026-137940 (pillow, ImageMath), which has no fixed release yet; the package uses no ImageMath. It also ignores CVE-2026-145808 (`transformers serve`), a command the package never starts.
 - The README and the docstring of `cuvis_ai_adaclip/weights.py` say that cuvis-ai's plugin catalog leaves the AdaCLIP and CLIP weights out from cuvis-ai 0.23.2 on (was 0.22.12, which was tagged but never published to PyPI).
+- The README, the docstrings and the package description write the product names as CUVIS.AI and CUVIS.NEXT.
 
 ## 0.6.2 - 2026-12-04
 

@@ -1,7 +1,7 @@
 # Copilot Coding Agent Instructions for cuvis-ai-adaclip
 
 ## Project Overview
-- **cuvis-ai-adaclip** is a plugin package for the cuvis.ai framework, providing AdaCLIP-based zero-shot anomaly detection for hyperspectral imaging.
+- **cuvis-ai-adaclip** is a plugin package for the CUVIS.AI framework, providing AdaCLIP-based zero-shot anomaly detection for hyperspectral imaging.
 - Major components: `cuvis_ai_adaclip/` (plugin code), `method/` (upstream AdaCLIP), `configs/` (YAML configs), `tests/`, and `model_configs/`.
 - The upstream AdaCLIP code (`method/`, `dataset/`, `adaclip_tools/`, `loss.py`, `train.py`, `test.py`, `app.py`) is vendored and excluded from linting.
 

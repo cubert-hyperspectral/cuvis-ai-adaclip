@@ -61,7 +61,7 @@ class AdaCLIPModel(nn.Module):
     simplified interface for inference. It handles model loading,
     preprocessing, and inference.
 
-    NOTE: This model follows the cuvis.ai convention of NOT calling .to(device)
+    NOTE: This model follows the CUVIS.AI convention of NOT calling .to(device)
     inside forward/predict. Device placement is handled externally by calling
     .to(device) on the model or the containing pipeline.
     """
@@ -287,7 +287,7 @@ class AdaCLIPModel(nn.Module):
 
         NOTE: This method does NOT call .to(device) on the input. The caller
         is responsible for ensuring the input is on the correct device.
-        This follows cuvis.ai conventions where pipeline.to(device) handles
+        This follows CUVIS.AI conventions where pipeline.to(device) handles
         all device placement.
         """
         self._init_model()
@@ -301,7 +301,7 @@ class AdaCLIPModel(nn.Module):
         # Use empty string as prompt if not provided
         cls_name = [prompt] if prompt else [""]
 
-        # Run AdaCLIP in batched mode (matching cuvis.ai behavior)
+        # Run AdaCLIP in batched mode (matching CUVIS.AI behavior)
         start_time = time.time()
         if torch.cuda.is_available():
             torch.cuda.synchronize()

@@ -1,7 +1,7 @@
 """Import smoke test: every example script must import cleanly.
 
 Guards against silent bit-rot of the ``examples/adaclip/`` scripts. They import the
-cuvis.ai stack (nodes, trainers, DataModules) but nothing else imported them, so a
+CUVIS.AI stack (nodes, trainers, DataModules) but nothing else imported them, so a
 removed symbol (e.g. the former ``cuvis_ai.data.MultiFileCu3sDataModule`` or
 ``cuvis_ai_core.data.datasets.SingleCu3sDataModule``) went unnoticed until someone ran
 the script. Importing each module here executes its top-level imports and the Hydra

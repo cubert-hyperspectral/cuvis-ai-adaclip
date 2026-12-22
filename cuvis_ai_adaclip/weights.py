@@ -5,7 +5,7 @@ authors released (mirrored unchanged under ``cubert-gmbh/adaclip``) and the Open
 CLIP ViT-L/14 at 336 px backbone every head was trained on (``cubert-gmbh/clip``).
 ``cuvis_ai_adaclip/__init__`` registers the tuple with ``ModelWeights`` at import. From
 cuvis-ai 0.23.2 on, cuvis-ai's adaclip manifest leaves the ``weights:`` block out because
-the mirrors are gated (see below), so CuvisNEXT and its installer do not provision these
+the mirrors are gated (see below), so CUVIS.NEXT and its installer do not provision these
 files. The pins come from ``tools/mirror_weights.py`` in cuvis-ai-core.
 
 ``ADACLIP_WEIGHTS`` (the node's ``weight_name`` vocabulary, keyed by the upstream Drive
@@ -24,7 +24,7 @@ repositories publish only their code, under MIT), and the heads' training data i
 MVTec AD, which is licensed CC BY-NC-SA 4.0 (no commercial use). Every row is labelled
 "experiments only". Both mirrors are gated on Hugging Face (manual approval); the
 registry downloads anonymously and cannot fetch them, and from cuvis-ai 0.23.2 on its
-plugin catalog leaves these rows out, so the CuvisNEXT weights download does too. After
+plugin catalog leaves these rows out, so the CUVIS.NEXT weights download does too. After
 access is granted on the mirror's Hub page, provision a file while logged in to Hugging Face with
 ``download-model download --repo-id <mirror> --filename <file> --revision <pin>``
 (pins below); ``download_weights`` and the offline runtime then find it in the cache. A
@@ -228,7 +228,7 @@ def _access_message(registry_name: str, *, missing: bool) -> str:
     return (
         f"AdaCLIP weight '{registry_name}' {problem}: "
         "the cubert-gmbh/adaclip and cubert-gmbh/clip mirrors are gated on Hugging Face "
-        "because no licence covers these weights (experiments only), and the CuvisNEXT "
+        "because no licence covers these weights (experiments only), and the CUVIS.NEXT "
         "weights download leaves them out. Request access on the mirror's Hugging Face page, "
         f"log in ({_command('hf', windows=windows)} auth login, or set HF_TOKEN), then "
         f"provision {what} into this cache:\n"

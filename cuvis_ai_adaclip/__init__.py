@@ -1,11 +1,11 @@
-"""cuvis_ai_adaclip: AdaCLIP wrapper and cuvis.ai plugin package.
+"""cuvis_ai_adaclip: AdaCLIP wrapper and CUVIS.AI plugin package.
 
 This package lives inside the forked AdaCLIP repository and provides:
 
 - A high-level AdaCLIP model wrapper backed by the upstream implementation
   (see :mod:`cuvis_ai_adaclip.adaclip_upstream`).
-- A cuvis.ai-compatible Node, :class:`cuvis_ai_adaclip.node.AdaCLIPDetector`,
-  which plugs into the cuvis.ai canvas/Node system.
+- A CUVIS.AI-compatible Node, :class:`cuvis_ai_adaclip.node.AdaCLIPDetector`,
+  which plugs into the CUVIS.AI canvas/Node system.
 - The plugin's weight declarations (see :mod:`cuvis_ai_adaclip.weights`), registered
   with cuvis-ai-core's model-weight registry when the package is imported.
 """
@@ -34,7 +34,7 @@ ModelWeights.register(PLUGIN_NAME, WEIGHTS)
 
 
 def register_all_nodes() -> int:
-    """Register all cuvis_ai_adaclip nodes in the cuvis.ai NodeRegistry.
+    """Register all cuvis_ai_adaclip nodes in the CUVIS.AI NodeRegistry.
 
     Returns
     -------
