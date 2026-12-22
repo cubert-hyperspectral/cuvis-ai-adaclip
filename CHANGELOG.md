@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.6.3 - 2026-12-22
 
+- **AdaCLIP runs on torch 2.16.** That release removed `torch.jit.load`, and its `torch.load` refuses TorchScript archives, the format of OpenAI's CLIP weights. `method/torchscript_archive.py` now reads the tensors out of the archive itself, on every torch version. The weights file stays the same. The reader builds tensors only and refuses an archive that holds anything else.
+- Removed: the `jit` parameter of `create_model`, `create_model_and_transforms` and `load_openai_model` in `method/custom_clip.py`, and `trace_model` in `method/clip_model.py`. No node, trainer or example used them.
+- CI runs the test suite on torch 2.16.0 too, next to the locked 2.12.
+- Security: the locked environment moves docutils to 0.23.2 and filelock to 4.7.0 for the advisories published in December. The CI audit ignores CVE-2026-137940 (pillow, ImageMath), which has no fixed release yet; the package uses no ImageMath. It also ignores CVE-2026-145808 (`transformers serve`), a command the package never starts.
 - The README and the docstring of `cuvis_ai_adaclip/weights.py` say that cuvis-ai's plugin catalog leaves the AdaCLIP and CLIP weights out from cuvis-ai 0.23.2 on (was 0.22.12, which was tagged but never published to PyPI).
-- Security: the locked environment moves filelock from 4.2.8 to 4.3.3 for the advisories fixed in filelock 4.3.0, which pip-audit reports against 4.2.8. No other locked package changes.
 
 ## 0.6.2 - 2026-12-04
 

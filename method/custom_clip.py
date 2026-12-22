@@ -29,6 +29,7 @@ from tqdm import tqdm
 from .clip_model import CLIP, convert_to_custom_text_state_dict, resize_pos_embed
 from .clip_model import build_model_from_openai_state_dict, convert_weights_to_lp, get_cast_dtype
 from .tokenizer import HFTokenizer, tokenize
+from .torchscript_archive import is_torchscript_archive, read_torchscript_state_dict
 
 __version__ = "2.16.0"
 
@@ -437,7 +438,6 @@ def load_openai_model(
     name: str,
     precision: Optional[str] = None,
     device: Optional[Union[str, torch.device]] = None,
-    jit: bool = True,
     cache_dir: Optional[str] = None,
 ):
     """Load a CLIP model
@@ -450,8 +450,6 @@ def load_openai_model(
         Model precision, if None defaults to 'fp32' if device == 'cpu' else 'fp16'.
     device : Union[str, torch.device]
         The device to put the loaded model
-    jit : bool
-        Whether to load the optimized JIT model (default) or more hackable non-JIT model.
     cache_dir : Optional[str]
         The directory to cache the downloaded model weights
 
@@ -475,95 +473,26 @@ def load_openai_model(
     else:
         raise RuntimeError(f"Model {name} not found; available models = {list_pretrained()}")
 
+    if is_torchscript_archive(model_path):
+        # the files OpenAI publishes; torch.load refuses them
+        state_dict = read_torchscript_state_dict(model_path)
+    else:
+        state_dict = torch.load(model_path, map_location="cpu", weights_only=True)
+
+    cast_dtype = get_cast_dtype(precision)
     try:
-        # loading JIT archive
-        model = torch.jit.load(model_path, map_location=device if jit else "cpu").eval()
-        state_dict = None
-    except RuntimeError:
-        # loading saved state dict
-        if jit:
-            warnings.warn(
-                f"File {model_path} is not a JIT archive. Loading as a state dict instead"
-            )
-            jit = False
-        state_dict = torch.load(model_path, map_location="cpu")
+        model = build_model_from_openai_state_dict(state_dict, cast_dtype=cast_dtype)
+    except KeyError:
+        sd = {k[7:]: v for k, v in state_dict["state_dict"].items()}
+        model = build_model_from_openai_state_dict(sd, cast_dtype=cast_dtype)
 
-    # JIT -> Just In Time
-    if not jit:
-        # Build a non-jit model from the OpenAI jitted model state dict
-        cast_dtype = get_cast_dtype(precision)
-        try:
-            model = build_model_from_openai_state_dict(
-                state_dict or model.state_dict(), cast_dtype=cast_dtype
-            )
-        except KeyError:
-            sd = {k[7:]: v for k, v in state_dict["state_dict"].items()}
-            model = build_model_from_openai_state_dict(sd, cast_dtype=cast_dtype)
-
-        # model from OpenAI state dict is in manually cast fp16 mode, must be converted for AMP/fp32/bf16 use
-        model = model.to(device)
-        if precision.startswith("amp") or precision == "fp32":
-            model.float()
-        elif precision == "bf16":
-            convert_weights_to_lp(model, dtype=torch.bfloat16)
-
-        return model
-
-    # patch the device names
-    device_holder = torch.jit.trace(
-        lambda: torch.ones([]).to(torch.device(device)), example_inputs=[]
-    )
-    device_node = [
-        n for n in device_holder.graph.findAllNodes("prim::Constant") if "Device" in repr(n)
-    ][-1]
-
-    def patch_device(module):
-        try:
-            graphs = [module.graph] if hasattr(module, "graph") else []
-        except RuntimeError:
-            graphs = []
-
-        if hasattr(module, "forward1"):
-            graphs.append(module.forward1.graph)
-
-        for graph in graphs:
-            for node in graph.findAllNodes("prim::Constant"):
-                if "value" in node.attributeNames() and str(node["value"]).startswith("cuda"):
-                    node.copyAttributes(device_node)
-
-    model.apply(patch_device)
-    patch_device(model.encode_image)
-    patch_device(model.encode_text)
-
-    # patch dtype to float32 (typically for CPU)
-    if precision == "fp32":
-        float_holder = torch.jit.trace(lambda: torch.ones([]).float(), example_inputs=[])
-        float_input = list(float_holder.graph.findNode("aten::to").inputs())[1]
-        float_node = float_input.node()
-
-        def patch_float(module):
-            try:
-                graphs = [module.graph] if hasattr(module, "graph") else []
-            except RuntimeError:
-                graphs = []
-
-            if hasattr(module, "forward1"):
-                graphs.append(module.forward1.graph)
-
-            for graph in graphs:
-                for node in graph.findAllNodes("aten::to"):
-                    inputs = list(node.inputs())
-                    for i in [1, 2]:  # dtype can be the second or third argument to aten::to()
-                        if inputs[i].node()["value"] == 5:
-                            inputs[i].node().copyAttributes(float_node)
-
-        model.apply(patch_float)
-        patch_float(model.encode_image)
-        patch_float(model.encode_text)
+    # model from OpenAI state dict is in manually cast fp16 mode, must be converted for AMP/fp32/bf16 use
+    model = model.to(device)
+    if precision.startswith("amp") or precision == "fp32":
         model.float()
+    elif precision == "bf16":
+        convert_weights_to_lp(model, dtype=torch.bfloat16)
 
-    # ensure image_size attr available at consistent location for both jit and non-jit
-    model.visual.image_size = model.input_resolution.item()
     return model
 
 
@@ -662,7 +591,6 @@ def create_model(
     pretrained: Optional[str] = None,
     precision: str = "fp32",
     device: Union[str, torch.device] = "cpu",
-    jit: bool = False,
     cache_dir: Optional[str] = None,
     output_dict: Optional[bool] = None,
 ):
@@ -691,7 +619,6 @@ def create_model(
         model_name,
         precision=precision,
         device=device,
-        jit=jit,
         cache_dir=cache_dir,
     )
     state_dict = model_pre.state_dict()
@@ -717,9 +644,6 @@ def create_model(
     if output_dict and hasattr(model, "output_dict"):
         model.output_dict = True
 
-    if jit:
-        model = torch.jit.script(model)
-
     return model
 
 
@@ -729,7 +653,6 @@ def create_model_and_transforms(
     pretrained: Optional[str] = None,
     precision: str = "fp32",
     device: Union[str, torch.device] = "cpu",
-    jit: bool = False,
     image_mean: Optional[Tuple[float, ...]] = None,
     image_std: Optional[Tuple[float, ...]] = None,
     aug_cfg: Optional[Union[Dict[str, Any], AugmentationCfg]] = None,
@@ -743,7 +666,6 @@ def create_model_and_transforms(
         pretrained,
         precision=precision,
         device=device,
-        jit=jit,
         cache_dir=cache_dir,
         output_dict=output_dict,
     )
